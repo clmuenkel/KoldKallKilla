@@ -14,9 +14,13 @@ function getSupabaseUrl() {
 export function createClient() {
   if (client) return client;
 
+  // Match the server's project-based session cookie when using the CRM proxy.
+  const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
+
   client = createBrowserClient<Database>(
     getSupabaseUrl(),
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookieOptions: { name: `sb-${projectRef}-auth-token` } }
   );
 
   return client;
