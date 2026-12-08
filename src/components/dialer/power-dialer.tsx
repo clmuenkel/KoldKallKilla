@@ -10,10 +10,10 @@ import { useDialerShortcuts, useShortcutsHelp, DIALER_SHORTCUTS } from "@/hooks/
 import { useLogCall, useContactsCalledToday } from "@/hooks/use-calls";
 import { useCreateSession, usePauseSession, useResumeSession } from "@/hooks/use-sessions";
 import { useUpdateContact, useContact } from "@/hooks/use-contacts";
-import { useFollowUpsDue, useMissedMeetingContacts, useDismissMissedMeeting, useAddToMissedMeetings } from "@/hooks/use-followups";
+import { useFollowUpsDue, useMissedMeetingContacts, useRecentMissedMeetingEvidence, useDismissMissedMeeting, useAddToMissedMeetings } from "@/hooks/use-followups";
 import { useCommercialPlumbers } from "@/hooks/use-commercial-plumbers";
 import { useCommercialBidBuddy, useBidBuddyCompanyPauses } from "@/hooks/use-commercial-bid-buddy";
-import { isBidBuddyCallable, compareBidBuddyContacts } from "@/lib/commercial-bid-buddy";
+import { isBidBuddyCallable, compareBidBuddyContacts, filterRecentBidBuddyMisses } from "@/lib/commercial-bid-buddy";
 import { FollowUpControl } from "@/components/contacts/follow-up-control";
 import { RemoveFollowUpButton } from "@/components/contacts/remove-follow-up-button";
 import { useSearchParams } from "next/navigation";
@@ -173,6 +173,7 @@ export function PowerDialer() {
 
   // Session setup state
   const [filterMode, setFilterMode] = useState<FilterMode>("stage");
+  const [bidBuddyMissesOnly, setBidBuddyMissesOnly] = useState(false);
   const [selectedStages, setSelectedStages] = useState<string[]>(["fresh"]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [requirePhone, setRequirePhone] = useState(true);
@@ -240,7 +241,9 @@ export function PowerDialer() {
   // Human-curated category queues (NOT the auto-dialer pool). These intentionally
   // bypass the in-pool restriction so meeting/proposal-stage contacts still surface.
   const { data: followUpsDue } = useFollowUpsDue();
-  const { data: missedMeetingContacts } = useMissedMeetingContacts();
+  const { data: mixedMissedMeetingContacts, error: missedMeetingsError } = useMissedMeetingContacts();
+  const { data: recentMissedMeetingEvidence, error: missedEvidenceError } =
+    useRecentMissedMeetingEvidence(userId, filterMode === "missed_meetings" && bidBuddyMissesOnly);
   const { data: commercialPlumbers } = useCommercialPlumbers();
   const { data: bidBuddyContacts, isLoading: loadingBidBuddy, error: bidBuddyError } = useCommercialBidBuddy();
   const sessionCategory = useDialerStore(state => state.sessionCategory);
@@ -250,6 +253,19 @@ export function PowerDialer() {
     if (!bidBuddyPausedCompanies || bidBuddyPausesError || bidBuddyError) return [];
     return bidBuddyContacts?.filter(c => isBidBuddyCallable(c, bidBuddyPausedCompanyIds)) ?? [];
   }, [bidBuddyContacts, bidBuddyPausedCompanies, bidBuddyPausedCompanyIds, bidBuddyPausesError, bidBuddyError]);
+
+  const bidBuddyMissesUnavailable = !!(missedMeetingsError || missedEvidenceError || bidBuddyError || bidBuddyPausesError);
+  const bidBuddyMissesLoading = !bidBuddyMissesUnavailable &&
+    (!mixedMissedMeetingContacts || !recentMissedMeetingEvidence || !bidBuddyContacts || !bidBuddyPausedCompanies);
+  const missedMeetingContacts = useMemo(() => {
+    if (!bidBuddyMissesOnly) return mixedMissedMeetingContacts;
+    if (bidBuddyMissesUnavailable || bidBuddyMissesLoading) return [];
+    return filterRecentBidBuddyMisses(
+      mixedMissedMeetingContacts ?? [], recentMissedMeetingEvidence ?? [],
+      bidBuddyContacts ?? [], bidBuddyPausedCompanyIds,
+    );
+  }, [bidBuddyMissesOnly, bidBuddyMissesUnavailable, bidBuddyMissesLoading,
+    mixedMissedMeetingContacts, recentMissedMeetingEvidence, bidBuddyContacts, bidBuddyPausedCompanyIds]);
 
   // Deep-link from the dashboard alert: /dialer?category=missed_meetings|follow_ups_due
   const searchParams = useSearchParams();
@@ -1104,6 +1120,27 @@ export function PowerDialer() {
                 </button>
               </div>
               </div>
+
+              {filterMode === "missed_meetings" && (
+                <div className="flex items-start gap-3 rounded-lg border p-3">
+                  <Checkbox
+                    id="bidbuddy-missed-only"
+                    checked={bidBuddyMissesOnly}
+                    onCheckedChange={(checked) => setBidBuddyMissesOnly(checked === true)}
+                  />
+                  <div>
+                    <Label htmlFor="bidbuddy-missed-only" className="font-medium">BidBuddy only</Label>
+                    <p className="text-xs text-muted-foreground">Only missed BidBuddy meetings from the last 45 days</p>
+                    {bidBuddyMissesOnly && (
+                      <p className="text-xs text-muted-foreground" aria-live="polite">
+                        {bidBuddyMissesUnavailable ? "Could not load BidBuddy missed meetings." :
+                          bidBuddyMissesLoading ? "Loading BidBuddy missed meetings…" :
+                          `${contactsReadyToCall} ready to call with these filters`}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Filter Mode Selection */}
               <RadioGroup

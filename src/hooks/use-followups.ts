@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { format } from "date-fns";
+import { BID_BUDDY_MISSED_LOOKBACK_DAYS } from "@/lib/commercial-bid-buddy";
 import type { Contact } from "@/types/database";
 
 /** Dated no-show note text, dropped on the contact when a meeting is marked missed. */
@@ -103,6 +104,28 @@ export function useMissedMeetingContacts() {
         .not("stage", "in", "(won,lost)");
       if (error) throw error;
       return (data as Contact[]) ?? [];
+    },
+  });
+}
+
+/** Scoped date evidence for the optional BidBuddy-only dialer filter. */
+export function useRecentMissedMeetingEvidence(userId: string | null, enabled: boolean) {
+  const supabase = createClient();
+  return useQuery({
+    queryKey: ["missed-meetings", "recent-bidbuddy-evidence", userId],
+    enabled: !!userId && enabled,
+    queryFn: async () => {
+      const now = new Date();
+      const cutoff = new Date(now.getTime() - BID_BUDDY_MISSED_LOOKBACK_DAYS * 86_400_000);
+      const { data, error } = await supabase.from("meetings")
+        .select("contact_id,company_id,title,scheduled_at")
+        .eq("user_id", userId!)
+        .or("status.eq.no_show,outcome.eq.no_show")
+        .gte("scheduled_at", cutoff.toISOString())
+        .lte("scheduled_at", now.toISOString())
+        .order("scheduled_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }

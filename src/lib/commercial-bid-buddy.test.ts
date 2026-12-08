@@ -49,3 +49,53 @@ test("BidBuddy prioritizes commercial plumbing before other trades and residenti
   ];
   assert.deepEqual(rows.sort(module.compareBidBuddyContacts).map(c => c.id), ["p", "o", "r"]);
 });
+
+test("Missed BidBuddy queue honors the 45-day window and keeps converted prospects", async () => {
+  const { filterRecentBidBuddyMisses, COMMERCIAL_BID_BUDDY_TAG } = await import("./commercial-bid-buddy");
+  const now = new Date("2026-12-08T16:00:00Z");
+  const base = { company_name: "ACME Mechanical LLC", company_id: "acme", status: "active", dialer_status: "converted", total_calls: 4, stage: "meeting_booked", tags: [COMMERCIAL_BID_BUDDY_TAG] };
+  const contacts = ["boundary", "old", "future", "no-show-missing", "mislinked", "generic", "duplicate", "rebooked"].map(id => ({ id, ...base }));
+  const event = (contact_id: string, scheduled_at: string, title = "ACME Mechanical × Evios") =>
+    ({ contact_id, scheduled_at, title, company_id: "acme" });
+  const rows = [
+    event("boundary", "2026-10-24T16:00:00Z"),
+    event("old", "2026-10-24T15:59:59Z"),
+    event("future", "2026-12-08T16:00:01Z"),
+    event("mislinked", "2026-12-01T17:00:00Z", "Kodiak Roofing x Evios"),
+    event("generic", "2026-12-01T17:00:00Z", "Meeting with Robert Sigrist"),
+    event("duplicate", "2026-12-01T17:00:00Z"),
+    event("duplicate", "2026-12-02T17:00:00Z"),
+    event("rebooked", "2026-12-02T17:00:00Z"),
+  ];
+  const mixedQueue = contacts.filter(c => c.id !== "rebooked");
+  assert.deepEqual(filterRecentBidBuddyMisses(mixedQueue, rows, contacts, new Set(), now).map(c => c.id), ["boundary", "duplicate"]);
+  assert.equal(mixedQueue.length, 7);
+});
+
+test("Missed BidBuddy queue verifies linked companies; trade keywords alone do not qualify", async () => {
+  const { filterRecentBidBuddyMisses, COMMERCIAL_BID_BUDDY_TAG } = await import("./commercial-bid-buddy");
+  const now = new Date("2026-12-08T16:00:00Z");
+  const base = { company_name: "Acme HVAC", company_id: "acme", status: "active", dialer_status: "active", total_calls: 0, stage: "fresh" };
+  const contacts = [
+    { ...base, id: "known-coworker", tags: [] },
+    { ...base, id: "unknown-trade", company_id: "unknown", company_name: "Unknown Plumbing", tags: [] },
+    { ...base, id: "identity-review", tags: [COMMERCIAL_BID_BUDDY_TAG, "bidbuddy_identity_review"] },
+    { ...base, id: "explicit", company_id: "new", company_name: "New Mechanical", tags: [] },
+    { ...base, id: "paused-contact", dialer_status: "paused", tags: [COMMERCIAL_BID_BUDDY_TAG] },
+    { ...base, id: "paused", company_id: "paused", company_name: "Paused HVAC", tags: [COMMERCIAL_BID_BUDDY_TAG] },
+  ];
+  const rows = contacts.map(c => ({
+    contact_id: c.id, company_id: null, scheduled_at: "2026-12-01T18:00:00Z",
+    title: `${c.company_name} x ${c.id === "explicit" ? "BidBuddy" : "Evios"}`,
+  }));
+  const tagged = [{ ...base, id: "known", tags: [COMMERCIAL_BID_BUDDY_TAG] }];
+  assert.deepEqual(filterRecentBidBuddyMisses(contacts, rows, tagged, new Set(["paused"]), now).map(c => c.id), ["known-coworker", "explicit"]);
+});
+
+test("Missed BidBuddy tolerates a full company name shortened to an acronym suffix", async () => {
+  const { filterRecentBidBuddyMisses, COMMERCIAL_BID_BUDDY_TAG } = await import("./commercial-bid-buddy");
+  const now = new Date("2026-12-08T16:00:00Z");
+  const contact = { id: "ats", company_name: "ATS Mechanical", company_id: "ats-company", status: "active", dialer_status: "converted", total_calls: 1, stage: "meeting_booked", tags: [COMMERCIAL_BID_BUDDY_TAG] };
+  const rows = [{ contact_id: "ats", company_id: "ats-company", scheduled_at: "2026-12-01T18:00:00Z", title: "ATSM x Evios" }];
+  assert.equal(filterRecentBidBuddyMisses([contact], rows, [contact], new Set(), now).length, 1);
+});
