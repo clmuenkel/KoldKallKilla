@@ -99,3 +99,22 @@ test("Missed BidBuddy tolerates a full company name shortened to an acronym suff
   const rows = [{ contact_id: "ats", company_id: "ats-company", scheduled_at: "2026-12-01T18:00:00Z", title: "ATSM x Evios" }];
   assert.equal(filterRecentBidBuddyMisses([contact], rows, [contact], new Set(), now).length, 1);
 });
+
+test("Commercial BidBuddy puts stars first without dropping unstarred leads or changing their trade order", async () => {
+  const { selectBidBuddyStars, compareBidBuddyContacts, isBidBuddyCallable } = await import("./commercial-bid-buddy");
+  const base = { stage: "fresh", status: "active", dialer_status: "active", total_calls: 0, company_id: null, company_name: "Company" };
+  const contacts = [
+    { ...base, id: "unstarred-plumbing", is_aaa: false, tags: ["bidbuddy_commercial_plumbing"] },
+    { ...base, id: "star-other", is_aaa: true, tags: ["bidbuddy_other_commercial_trade"] },
+    { ...base, id: "star-paused", is_aaa: true, tags: ["bidbuddy_commercial_plumbing"], dialer_status: "paused" },
+    { ...base, id: "unstarred-other", is_aaa: null, tags: ["bidbuddy_other_commercial_trade"] },
+    { ...base, id: "star-plumbing", is_aaa: true, tags: ["bidbuddy_commercial_plumbing"] },
+  ];
+  const eligible = contacts.filter(c => isBidBuddyCallable(c, new Set()));
+  const ordered = (starredOnly: boolean) =>
+    [...selectBidBuddyStars(eligible, starredOnly)].sort(compareBidBuddyContacts).map(c => c.id);
+  assert.deepEqual(ordered(false), ["star-plumbing", "star-other", "unstarred-plumbing", "unstarred-other"]);
+  assert.deepEqual(ordered(true), ["star-plumbing", "star-other"]);
+  assert.equal(eligible.length, 4);
+  assert.equal(contacts.length, 5);
+});

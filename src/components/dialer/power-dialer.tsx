@@ -13,7 +13,7 @@ import { useUpdateContact, useContact } from "@/hooks/use-contacts";
 import { useFollowUpsDue, useMissedMeetingContacts, useRecentMissedMeetingEvidence, useDismissMissedMeeting, useAddToMissedMeetings } from "@/hooks/use-followups";
 import { useCommercialPlumbers } from "@/hooks/use-commercial-plumbers";
 import { useCommercialBidBuddy, useBidBuddyCompanyPauses } from "@/hooks/use-commercial-bid-buddy";
-import { isBidBuddyCallable, compareBidBuddyContacts, filterRecentBidBuddyMisses } from "@/lib/commercial-bid-buddy";
+import { isBidBuddyCallable, compareBidBuddyContacts, filterRecentBidBuddyMisses, selectBidBuddyStars } from "@/lib/commercial-bid-buddy";
 import { FollowUpControl } from "@/components/contacts/follow-up-control";
 import { RemoveFollowUpButton } from "@/components/contacts/remove-follow-up-button";
 import { useSearchParams } from "next/navigation";
@@ -173,6 +173,7 @@ export function PowerDialer() {
 
   // Session setup state
   const [filterMode, setFilterMode] = useState<FilterMode>("stage");
+  const [bidBuddyStarredOnly, setBidBuddyStarredOnly] = useState(false);
   const [bidBuddyMissesOnly, setBidBuddyMissesOnly] = useState(false);
   const [selectedStages, setSelectedStages] = useState<string[]>(["fresh"]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
@@ -251,8 +252,9 @@ export function PowerDialer() {
   const bidBuddyPausedCompanyIds = useMemo(() => new Set(bidBuddyPausedCompanies?.map(c => c.id)), [bidBuddyPausedCompanies]);
   const callableBidBuddy = useMemo(() => {
     if (!bidBuddyPausedCompanies || bidBuddyPausesError || bidBuddyError) return [];
-    return bidBuddyContacts?.filter(c => isBidBuddyCallable(c, bidBuddyPausedCompanyIds)) ?? [];
-  }, [bidBuddyContacts, bidBuddyPausedCompanies, bidBuddyPausedCompanyIds, bidBuddyPausesError, bidBuddyError]);
+    const eligible = bidBuddyContacts?.filter(c => isBidBuddyCallable(c, bidBuddyPausedCompanyIds)) ?? [];
+    return selectBidBuddyStars(eligible, bidBuddyStarredOnly);
+  }, [bidBuddyContacts, bidBuddyPausedCompanies, bidBuddyPausedCompanyIds, bidBuddyPausesError, bidBuddyError, bidBuddyStarredOnly]);
 
   const bidBuddyMissesUnavailable = !!(missedMeetingsError || missedEvidenceError || bidBuddyError || bidBuddyPausesError);
   const bidBuddyMissesLoading = !bidBuddyMissesUnavailable &&
@@ -1042,7 +1044,7 @@ export function PowerDialer() {
                   <div className="flex flex-col">
                     <span className="font-semibold">Commercial BidBuddy</span>
                     <span className="text-xs text-muted-foreground">
-                      {bidBuddyError || bidBuddyPausesError ? "Unable to load contacts — refresh to retry" : "Commercial plumbing first · active prospects only"}
+                      {bidBuddyError || bidBuddyPausesError ? "Unable to load contacts — refresh to retry" : "Starred first · active prospects only"}
                     </span>
                   </div>
                   <Badge className="bg-emerald-500 text-white">
@@ -1120,6 +1122,22 @@ export function PowerDialer() {
                 </button>
               </div>
               </div>
+
+              {filterMode === "commercial_bid_buddy" && (
+                <div className="flex items-start gap-3 rounded-lg border p-3">
+                  <Checkbox
+                    id="bidbuddy-starred-only"
+                    checked={bidBuddyStarredOnly}
+                    onCheckedChange={(checked) => setBidBuddyStarredOnly(checked === true)}
+                  />
+                  <div>
+                    <Label htmlFor="bidbuddy-starred-only" className="font-medium">Starred only</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Only call starred Commercial BidBuddy contacts. When off, starred contacts still come first.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {filterMode === "missed_meetings" && (
                 <div className="flex items-start gap-3 rounded-lg border p-3">
