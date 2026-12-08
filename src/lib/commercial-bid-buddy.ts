@@ -16,12 +16,18 @@ export function isBidBuddyCallable(contact: {
     && (!contact.company_id || !pausedCompanyIds.has(contact.company_id));
 }
 
-type RankedContact = { id: string; tags: string[] | null; company_name: string | null };
+type StarredContact = { is_aaa?: boolean | null };
+type RankedContact = StarredContact & { id: string; tags: string[] | null; company_name: string | null };
+
+export function selectBidBuddyStars<T extends StarredContact>(contacts: T[], starredOnly: boolean): T[] {
+  return starredOnly ? contacts.filter(contact => contact.is_aaa === true) : contacts;
+}
 
 export function compareBidBuddyContacts(a: RankedContact, b: RankedContact): number {
   const rank = (c: RankedContact) => c.tags?.includes("bidbuddy_commercial_plumbing") ? 0
     : c.tags?.includes("bidbuddy_other_commercial_trade") ? 1 : 2;
-  return rank(a) - rank(b)
+  return Number(b.is_aaa === true) - Number(a.is_aaa === true)
+    || rank(a) - rank(b)
     || (a.company_name || "").localeCompare(b.company_name || "")
     || a.id.localeCompare(b.id);
 }
