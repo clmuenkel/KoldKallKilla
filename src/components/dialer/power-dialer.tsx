@@ -1,5 +1,8 @@
 "use client";
 
+import { useGhlHomeServices, useGhlCompanyPauses } from "@/hooks/use-ghl-home-services";
+import { isGhlCallable, compareGhlContacts } from "@/lib/ghl-home-services";
+
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useDialerStore } from "@/stores/dialer-store";
 import { useCallTimer } from "@/hooks/use-call-timer";
@@ -71,9 +74,9 @@ import { toast } from "sonner";
 import { useAuthId } from "@/hooks/use-auth";
 import type { Contact } from "@/types/database";
 
-type FilterMode = "stage" | "company" | "all" | "missed_meetings" | "follow_ups_due" | "commercial_plumbers" | "commercial_bid_buddy";
+type FilterMode = "stage" | "company" | "all" | "missed_meetings" | "follow_ups_due" | "commercial_plumbers" | "commercial_bid_buddy" | "ghl_home_services";
 
-const CATEGORY_MODES: FilterMode[] = ["missed_meetings", "follow_ups_due", "commercial_plumbers"];
+const CATEGORY_MODES: FilterMode[] = ["ghl_home_services", "missed_meetings", "follow_ups_due", "commercial_plumbers"];
 
 // Representative timezone per group (for business-hours display). Pure — module level.
 function getRepresentativeTimezone(group: TimezoneGroup): string | null {
@@ -256,6 +259,22 @@ export function PowerDialer() {
     return selectBidBuddyStars(eligible, bidBuddyStarredOnly);
   }, [bidBuddyContacts, bidBuddyPausedCompanies, bidBuddyPausedCompanyIds, bidBuddyPausesError, bidBuddyError, bidBuddyStarredOnly]);
 
+  const { data: ghlContacts, isLoading: loadingGhl, error: ghlError } = useGhlHomeServices();
+  const { data: ghlPauses, isLoading: loadingGhlPauses, error: ghlPausesError } = useGhlCompanyPauses();
+  const ghlPausedIds = useMemo(() => new Set(ghlPauses?.map(c => c.id)), [ghlPauses]);
+  const callableGhl = useMemo(() => {
+    if (!ghlContacts || !ghlPauses || ghlError || ghlPausesError) return [];
+    return ghlContacts.filter(c => isGhlCallable(c, ghlPausedIds));
+  }, [ghlContacts, ghlPauses, ghlError, ghlPausesError, ghlPausedIds]);
+  useEffect(() => {
+    if (sessionCategory !== "ghl_home_services" || !ghlContacts || !ghlPauses || ghlError || ghlPausesError) return;
+    const latest = new Map(ghlContacts.map(c => [c.id, c]));
+    pruneQueue(contact => {
+      const current = latest.get(contact.id);
+      return !current || !isGhlCallable(current, ghlPausedIds);
+    });
+  }, [sessionCategory, ghlContacts, ghlPauses, ghlError, ghlPausesError, ghlPausedIds, queue.length, pruneQueue]);
+
   const bidBuddyMissesUnavailable = !!(missedMeetingsError || missedEvidenceError || bidBuddyError || bidBuddyPausesError);
   const bidBuddyMissesLoading = !bidBuddyMissesUnavailable &&
     (!mixedMissedMeetingContacts || !recentMissedMeetingEvidence || !bidBuddyContacts || !bidBuddyPausedCompanies);
@@ -275,7 +294,7 @@ export function PowerDialer() {
   useEffect(() => {
     if (appliedCategoryParam.current) return;
     const category = searchParams.get("category");
-    if (category === "missed_meetings" || category === "follow_ups_due" || category === "commercial_plumbers" || category === "commercial_bid_buddy") {
+    if (category === "missed_meetings" || category === "follow_ups_due" || category === "commercial_plumbers" || category === "commercial_bid_buddy" || category === "ghl_home_services") {
       setFilterMode(category);
       appliedCategoryParam.current = true;
     }
@@ -563,8 +582,9 @@ export function PowerDialer() {
       follow_ups_due: count(followUpsDue),
       commercial_plumbers: count(commercialPlumbers),
       commercial_bid_buddy: count(callableBidBuddy),
+      ghl_home_services: count(callableGhl),
     };
-  }, [missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, requirePhone]);
+  }, [missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, requirePhone]);
 
   // Calculate counts per timezone group (memoized — this iterates the whole
   // source list and does per-contact timezone work, so it must not run every render).
@@ -576,6 +596,8 @@ export function PowerDialer() {
         ? followUpsDue
         : filterMode === "commercial_plumbers"
         ? commercialPlumbers
+        : filterMode === "ghl_home_services"
+        ? callableGhl
         : filterMode === "commercial_bid_buddy"
         ? callableBidBuddy
         : allContacts;
@@ -613,7 +635,7 @@ export function PowerDialer() {
       };
       return acc;
     }, {} as Record<TimezoneGroup, { count: number; status: BusinessHourStatus }>);
-  }, [filterMode, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
+  }, [filterMode, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
 
   // Maximum call attempts before contact is exhausted
   const MAX_CALL_ATTEMPTS = 10;
@@ -631,6 +653,8 @@ export function PowerDialer() {
         ? followUpsDue
         : filterMode === "commercial_plumbers"
         ? commercialPlumbers
+        : filterMode === "ghl_home_services"
+        ? callableGhl
         : filterMode === "commercial_bid_buddy"
         ? callableBidBuddy
         : allContacts;
@@ -680,6 +704,9 @@ export function PowerDialer() {
     // Category queues are explicit, human-curated lists: skip the auto-dialer
     // pool/cadence eligibility filters entirely. Sort AAA first, then by the
     // most-overdue follow-up date, then group by company.
+    if (filterMode === "ghl_home_services") {
+      return [...filtered].sort(compareGhlContacts);
+    }
     if (filterMode === "commercial_bid_buddy") {
       return [...filtered].sort(compareBidBuddyContacts);
     }
@@ -768,7 +795,7 @@ export function PowerDialer() {
     () => getFilteredContacts(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      allContacts, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, filterMode, selectedStages,
+      allContacts, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, filterMode, selectedStages,
       selectedCompanyId, requirePhone, enableCadence, selectedTimezones,
       empMin, empMax, contactsCalledToday, pausedCompanyIds, companiesById,
     ]
@@ -1030,6 +1057,27 @@ export function PowerDialer() {
             <CardContent className="space-y-6">
               {/* Priority queues — Commercial Plumbers, Missed Meetings & Follow-ups Due */}
               <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("ghl_home_services")}
+                  disabled={loadingGhl || loadingGhlPauses || !!ghlError || !!ghlPausesError}
+                  className={cn(
+                    "w-full flex items-center justify-between gap-2 p-4 rounded-lg border-2 text-left transition-all disabled:opacity-50",
+                    filterMode === "ghl_home_services"
+                      ? "border-violet-500 bg-violet-500/10"
+                      : "border-violet-500/40 hover:border-violet-500 bg-violet-500/5"
+                  )}
+                >
+                  <div className="flex flex-col">
+                    <span className="font-semibold">GHL Home Services</span>
+                    <span className="text-xs text-muted-foreground">
+                      {ghlError || ghlPausesError ? "Unable to load contacts — refresh to retry" : "Reviewed first · expanded small-contractor list · includes unverified prospects"}
+                    </span>
+                  </div>
+                  <Badge className="bg-violet-500 text-white">
+                    {loadingGhl || loadingGhlPauses ? "Loading…" : ghlError || ghlPausesError ? "Unavailable" : categoryCounts.ghl_home_services}
+                  </Badge>
+                </button>
                 <button
                   type="button"
                   onClick={() => setFilterMode("commercial_bid_buddy")}
