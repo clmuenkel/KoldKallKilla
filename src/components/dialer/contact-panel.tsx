@@ -152,6 +152,11 @@ export function ContactPanelCompact() {
 
   return (
     <div className="space-y-4">
+      {currentContact.tags?.includes("google_no_website_listed") && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm">
+          <span className="font-medium">No website listed on Google.</span> Confirm on the call.
+        </div>
+      )}
       {/* Hero Section */}
       <div className="relative rounded-xl bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/5 dark:to-transparent p-5">
         <div className="flex items-start gap-4">

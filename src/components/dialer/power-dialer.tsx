@@ -182,6 +182,7 @@ export function PowerDialer() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [requirePhone, setRequirePhone] = useState(true);
   const [enableCadence, setEnableCadence] = useState(true); // Cadence filtering enabled by default
+  const [noWebsiteOnly, setNoWebsiteOnly] = useState(false);
   const [selectedTimezones, setSelectedTimezones] = useState<string[]>(["all"]); // "all" or specific timezone groups
   const [empMin, setEmpMin] = useState<string>(""); // employee-count filter (blank = no bound)
   const [empMax, setEmpMax] = useState<string>("");
@@ -636,6 +637,9 @@ export function PowerDialer() {
     if (!tzSource) return {} as Record<TimezoneGroup, { count: number; status: BusinessHourStatus }>;
 
     let baseFiltered = tzSource;
+    if (filterMode === "real_money_getters" && noWebsiteOnly) {
+      baseFiltered = baseFiltered.filter(c => c.tags?.includes("google_no_website_listed"));
+    }
     if (filterMode === "stage") {
       baseFiltered = baseFiltered.filter(c => selectedStages.includes(c.stage || "fresh"));
     } else if (filterMode === "company" && selectedCompanyId) {
@@ -667,7 +671,7 @@ export function PowerDialer() {
       };
       return acc;
     }, {} as Record<TimezoneGroup, { count: number; status: BusinessHourStatus }>);
-  }, [filterMode, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
+  }, [filterMode, noWebsiteOnly, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
 
   // Maximum call attempts before contact is exhausted
   const MAX_CALL_ATTEMPTS = 10;
@@ -697,6 +701,9 @@ export function PowerDialer() {
     if (!source) return [];
 
     let filtered = source;
+    if (filterMode === "real_money_getters" && noWebsiteOnly) {
+      filtered = filtered.filter(c => c.tags?.includes("google_no_website_listed"));
+    }
 
     // HARD FILTER: Same-day recall prevention
     // Contacts called today are never served again today, regardless of cadence mode
@@ -832,7 +839,7 @@ export function PowerDialer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       allContacts, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, filterMode, selectedStages,
-      selectedCompanyId, requirePhone, enableCadence, selectedTimezones,
+      selectedCompanyId, requirePhone, enableCadence, selectedTimezones, noWebsiteOnly,
       empMin, empMax, contactsCalledToday, pausedCompanyIds, companiesById,
     ]
   );
@@ -1489,6 +1496,16 @@ export function PowerDialer() {
                   )}
                 </div>
               </div>
+
+              {filterMode === "real_money_getters" && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border bg-amber-500/5 p-3">
+                  <div>
+                    <Label htmlFor="no-website-only" className="text-sm font-medium">No website listed only</Label>
+                    <p className="text-xs text-muted-foreground">Google listings without a website · works with your timezone filter</p>
+                  </div>
+                  <Checkbox id="no-website-only" checked={noWebsiteOnly} onCheckedChange={(checked) => setNoWebsiteOnly(checked === true)} />
+                </div>
+              )}
 
               {/* Cadence Filtering Toggle */}
               <div className={cn(
