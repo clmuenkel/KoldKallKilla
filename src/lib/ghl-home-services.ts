@@ -1,4 +1,5 @@
 export const GHL_HOME_SERVICES_TAG = "ghl_home_services";
+export const MONEY_MAKERS_GHL_TAG = "money_makers_ghl";
 export const GHL_REVIEWED_TAG = "ghl_home_services_reviewed";
 
 type Lead = {
@@ -11,9 +12,9 @@ type Lead = {
   is_aaa?: boolean | null;
 };
 
-export function isGhlCallable(c: Lead, pausedCompanies: ReadonlySet<string>, now = new Date()): boolean {
+export function isGhlCallable(c: Lead, pausedCompanies: ReadonlySet<string>, now = new Date(), tag = GHL_HOME_SERVICES_TAG): boolean {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return !!c.tags?.includes(GHL_HOME_SERVICES_TAG)
+  return !!c.tags?.includes(tag)
     && c.status === "active" && c.dialer_status === "active"
     && !["won", "lost"].includes(c.stage || "")
     && (c.total_calls || 0) < 10 && !!(c.phone?.trim() || c.mobile?.trim())

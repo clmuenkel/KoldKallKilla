@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GHL_HOME_SERVICES_TAG, GHL_REVIEWED_TAG, isGhlCallable, compareGhlContacts, loadAllGhlContacts } from "./ghl-home-services";
+import { GHL_HOME_SERVICES_TAG, MONEY_MAKERS_GHL_TAG, GHL_REVIEWED_TAG, isGhlCallable, compareGhlContacts, loadAllGhlContacts } from "./ghl-home-services";
 
 const lead = { id: "one", tags: [GHL_HOME_SERVICES_TAG], company_name: "Acme", company_id: "acme", stage: "fresh", status: "active", dialer_status: "active", total_calls: 0, phone: "5551234567", mobile: null };
 const now = new Date("2026-12-09T12:00:00");
@@ -19,7 +19,7 @@ test("eligibility preserves restrictions, future callbacks, phone requirement an
   assert.equal(isGhlCallable({ ...lead, next_call_date: "2026-12-09", next_follow_up: "2026-12-08T00:00:00Z" }, new Set(), now), true);
 });
 test("reviewed contacts precede stars while retaining the broader list", () => {
-  const reviewed = { ...lead, id: "reviewed", tags: [GHL_HOME_SERVICES_TAG, GHL_REVIEWED_TAG] };
+  const reviewed = { ...lead, id: "reviewed", tags: [GHL_HOME_SERVICES_TAG, MONEY_MAKERS_GHL_TAG, GHL_REVIEWED_TAG] };
   const star = { ...lead, id: "star", is_aaa: true };
   assert.deepEqual([lead, star, reviewed].sort(compareGhlContacts).map(c => c.id), ["reviewed", "star", "one"]);
 });
@@ -34,4 +34,13 @@ test("loads the entire 2107-record list and rejects partial results on page fail
     if (from) throw new Error("page failed");
     return records.slice(0, 1000);
   }), /page failed/);
+});
+
+ test("Money Makers is a separate category and retains CRM pauses while source flags remain metadata", () => {
+  const money = { ...lead, tags: [MONEY_MAKERS_GHL_TAG, "apollo_dnc_flagged"] };
+  assert.equal(isGhlCallable(money, new Set(), now, MONEY_MAKERS_GHL_TAG), true);
+  assert.equal(isGhlCallable(money, new Set(), now), false);
+  assert.equal(isGhlCallable(lead, new Set(), now, MONEY_MAKERS_GHL_TAG), false);
+  assert.equal(isGhlCallable({ ...money, dialer_pause_reason_code: "do_not_call" }, new Set(), now, MONEY_MAKERS_GHL_TAG), false);
+  assert.equal(isGhlCallable(money, new Set(["acme"]), now, MONEY_MAKERS_GHL_TAG), false);
 });
