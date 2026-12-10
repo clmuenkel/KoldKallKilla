@@ -1,4 +1,5 @@
 export const GHL_HOME_SERVICES_TAG = "ghl_home_services";
+export const REAL_MONEY_GETTERS_TAG = "real_money_getters";
 export const MONEY_MAKERS_GHL_TAG = "money_makers_ghl";
 export const GHL_REVIEWED_TAG = "ghl_home_services_reviewed";
 
