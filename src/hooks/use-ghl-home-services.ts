@@ -6,14 +6,14 @@ import { useAuthId } from "@/hooks/use-auth";
 import { GHL_HOME_SERVICES_TAG, loadAllGhlContacts } from "@/lib/ghl-home-services";
 import type { Contact } from "@/types/database";
 
-export function useGhlHomeServices() {
+export function useGhlHomeServices(tag = GHL_HOME_SERVICES_TAG) {
   const supabase = createClient();
   const userId = useAuthId();
   return useQuery<Contact[]>({
-    queryKey: ["contacts", "ghl-home-services", userId], enabled: !!userId,
+    queryKey: ["contacts", "ghl-home-services", tag, userId], enabled: !!userId,
     queryFn: () => loadAllGhlContacts<Contact>(async (from, to) => {
       const { data, error } = await supabase.from("contacts").select("*")
-        .eq("user_id", userId!).contains("tags", [GHL_HOME_SERVICES_TAG])
+        .eq("user_id", userId!).contains("tags", [tag])
         .order("id").range(from, to);
       if (error) throw error;
       return (data as Contact[]) ?? [];
