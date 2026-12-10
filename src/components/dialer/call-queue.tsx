@@ -256,6 +256,7 @@ interface ContactItemProps {
     title?: string | null;
     is_aaa?: boolean;
     state?: string | null;
+    tags?: string[] | null;
   };
   index: number;
   isCurrent: boolean;
@@ -363,6 +364,9 @@ const ContactItem = memo(function ContactItem({ contact, index, isCurrent, isPas
 
           {/* Status Icons */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {contact.tags?.includes("google_no_website_listed") && (
+              <span className="rounded border px-1.5 py-0.5 text-[10px] font-medium" title="No website listed on Google">No website listed</span>
+            )}
             {/* Timezone indicator */}
             {tzGroup !== "unknown" && (
               <div 
