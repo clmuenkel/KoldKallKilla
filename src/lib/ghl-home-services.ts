@@ -24,6 +24,7 @@ export function isGhlPoolMember(c: Lead, pausedCompanies: ReadonlySet<string>, t
 
 export function isGhlCallable(c: Lead, pausedCompanies: ReadonlySet<string>, now = new Date(), tag = GHL_HOME_SERVICES_TAG): boolean {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (tag === REAL_MONEY_GETTERS_TAG) return isGhlPoolMember(c, pausedCompanies, tag);
   return isGhlPoolMember(c, pausedCompanies, tag)
     && (!c.next_call_date || c.next_call_date <= today)
     && (!c.next_follow_up || Date.parse(c.next_follow_up) <= now.getTime());

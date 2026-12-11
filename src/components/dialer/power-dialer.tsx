@@ -711,7 +711,7 @@ export function PowerDialer() {
 
     // HARD FILTER: Same-day recall prevention
     // Contacts called today are never served again today, regardless of cadence mode
-    if (contactsCalledToday && contactsCalledToday.size > 0) {
+    if (filterMode !== "real_money_getters" && contactsCalledToday && contactsCalledToday.size > 0) {
       filtered = filtered.filter(c => !contactsCalledToday.has(c.id));
     }
 
@@ -1118,7 +1118,7 @@ export function PowerDialer() {
                   <div className="flex flex-col">
                     <span className="font-semibold">REAL MONEY GETTERS</span>
                     <span className="text-xs text-muted-foreground">
-                      {realMoneyError || ghlPausesError ? "Unable to load contacts — refresh to retry" : `${realMoneyContacts?.length ?? 0} total · ${realMoneyPool.length} active · ${callableRealMoney.length} due before filters`}
+                      {realMoneyError || ghlPausesError ? "Unable to load contacts — refresh to retry" : `${realMoneyContacts?.length ?? 0} total · ${realMoneyPool.length} active · no automatic scheduling`}
                     </span>
                   </div>
                   <Badge className="bg-emerald-500 text-white">
@@ -1512,7 +1512,9 @@ export function PowerDialer() {
               )}
 
               {/* Cadence Filtering Toggle */}
-              <div className={cn(
+              {filterMode === "real_money_getters" ? (
+                <p className="text-sm text-muted-foreground">No automatic scheduling. Called contacts stay in this list unless their status removes them.</p>
+              ) : <div className={cn(
                 "flex items-center justify-between p-3 rounded-lg border transition-all",
                 enableCadence 
                   ? "bg-emerald-500/5 border-emerald-500/30" 
@@ -1534,7 +1536,7 @@ export function PowerDialer() {
                   checked={enableCadence}
                   onCheckedChange={(checked) => setEnableCadence(!!checked)}
                 />
-              </div>
+              </div>}
 
               {/* Timezone Filter */}
               <div className="space-y-3">

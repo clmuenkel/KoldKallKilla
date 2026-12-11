@@ -45,10 +45,10 @@ test("loads the entire 2107-record list and rejects partial results on page fail
   assert.equal(isGhlCallable(money, new Set(["acme"]), now, MONEY_MAKERS_GHL_TAG), false);
 });
 
-test("routine cadence keeps REAL MONEY pool membership but defers readiness", () => {
+test("REAL MONEY ignores scheduled dates while retaining status restrictions", () => {
   const called = { ...lead, tags: [REAL_MONEY_GETTERS_TAG], total_calls: 1, next_call_date: "2026-12-11" };
   assert.equal(isGhlPoolMember(called, new Set(), REAL_MONEY_GETTERS_TAG), true);
-  assert.equal(isGhlCallable(called, new Set(), now, REAL_MONEY_GETTERS_TAG), false);
+  assert.equal(isGhlCallable({ ...called, next_follow_up: "2027-01-01T00:00:00Z" }, new Set(), now, REAL_MONEY_GETTERS_TAG), true);
   for (const patch of [{ dialer_status: "converted" }, { dialer_status: "paused" }, { stage: "won" }, { stage: "lost" }, { total_calls: 10 }]) {
     assert.equal(isGhlPoolMember({ ...called, ...patch }, new Set(), REAL_MONEY_GETTERS_TAG), false);
   }
