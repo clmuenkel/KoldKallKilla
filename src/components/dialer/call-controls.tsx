@@ -336,7 +336,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
       });
 
       // For "Other" disposition with cadence override, set the contact's cadence and next call date
-      if (selectedDisposition?.startsWith("other") && cadenceOverride != null) {
+      if (!currentContact.tags?.includes("real_money_getters") && selectedDisposition?.startsWith("other") && cadenceOverride != null) {
         await updateContact.mutateAsync({
           id: currentContact.id,
           updates: {
@@ -378,7 +378,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
 
   // Handle cadence override for current contact
   const handleCadenceChange = async (days: number) => {
-    if (!currentContact) return;
+    if (!currentContact || currentContact.tags?.includes("real_money_getters")) return;
     
     try {
       await updateContact.mutateAsync({
@@ -776,7 +776,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
                 )}
                 <DropdownMenuSeparator />
                 {/* Cadence Override Sub-section */}
-                <div className="px-2 py-1.5">
+                {!currentContact?.tags?.includes("real_money_getters") && <div className="px-2 py-1.5">
                   <p className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
                     <Repeat className="h-3 w-3" />
                     Call Cadence
@@ -800,7 +800,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
                       );
                     })}
                   </div>
-                </div>
+                </div>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
                   onClick={() => setPauseDialogOpen(true)} 
@@ -1091,7 +1091,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
               />
               
               {/* Cadence selector */}
-              <div className="flex items-center gap-2">
+              {!currentContact?.tags?.includes("real_money_getters") && <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground shrink-0">Follow up in:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {OTHER_CADENCE_OPTIONS.map((opt) => (
@@ -1109,7 +1109,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
                     </button>
                   ))}
                 </div>
-              </div>
+              </div>}
               
               {/* Save button */}
               <Button

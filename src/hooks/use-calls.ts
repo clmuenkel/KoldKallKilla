@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuthId } from "@/hooks/use-auth";
 import { addBusinessDays, formatDateForDB, INDEFINITE_PAUSE_DATE } from "@/lib/utils";
 import type { Call, CallWithContact, InsertTables } from "@/types/database";
+import { REAL_MONEY_GETTERS_TAG } from "@/lib/ghl-home-services";
 import { fetchSessionCallStats, type SessionCallStats } from "@/lib/session-call-stats";
 
 const SESSION_GAP_MINUTES = 30;
@@ -226,11 +227,12 @@ export function useLogCall() {
       // Update contact - fetch current data first
       const { data: currentContactData } = await supabase
         .from("contacts")
-        .select("total_calls, cadence_days, dialer_status, mobile, phone")
+        .select("total_calls, cadence_days, dialer_status, mobile, phone, tags")
         .eq("id", call.contact_id)
         .single();
 
       const currentContact = currentContactData as {
+        tags: string[] | null;
         total_calls: number | null;
         cadence_days: number | null;
         dialer_status: string | null;
@@ -344,6 +346,13 @@ export function useLogCall() {
         }
       }
       
+      // This list is manually worked: never assign automatic call dates or cadence.
+      // Outcome-based conversions and pauses above still apply.
+      if (currentContact?.tags?.includes(REAL_MONEY_GETTERS_TAG)) {
+        contactUpdate.next_call_date = null;
+        delete contactUpdate.cadence_days;
+      }
+
       // Check if max attempts reached
       if (newTotalCalls >= MAX_CALL_ATTEMPTS && contactUpdate.dialer_status !== "converted") {
         contactUpdate.dialer_status = "exhausted";
