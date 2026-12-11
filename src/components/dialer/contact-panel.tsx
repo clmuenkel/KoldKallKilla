@@ -1,5 +1,6 @@
 "use client";
 
+import { GoogleProspectWidgets } from "./google-prospect-widgets";
 import { useDialerStore } from "@/stores/dialer-store";
 import { useCompany } from "@/hooks/use-companies";
 import { useUpdateContact } from "@/hooks/use-contacts";
@@ -53,6 +54,7 @@ import Link from "next/link";
 export function ContactPanelCompact() {
   const {
     currentContact,
+    sessionCategory,
     outcome,
     disposition,
     setOutcome,
@@ -333,6 +335,14 @@ export function ContactPanelCompact() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
+          {sessionCategory === "real_money_getters" && currentContact.tags?.includes("real_money_getters") && (
+            <GoogleProspectWidgets
+              contactId={currentContact.id}
+              name={currentContact.company_name || contactFullName}
+              placeId={currentContact.tags?.find(tag => tag.startsWith("google_place:"))?.slice("google_place:".length)}
+              website={currentContact.tags?.includes("google_website_listed") ? company?.website : null}
+            />
+          )}
           {/* Mobile */}
           {currentContact.mobile && (
             <button
