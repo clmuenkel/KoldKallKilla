@@ -562,31 +562,29 @@ export function useSessionCallStats(sessionStartTime: Date | null, sessionId: st
 // Used for database-based completion tracking in the call queue
 export function useSessionCompletedContacts(
   sessionStartTime: Date | null,
-  queueContactIds: string[]
+  queueContactIds: string[],
+  sessionDbId: string | null = null
 ) {
   const supabase = createClient();
-
+  const userId = useAuthId();
   return useQuery<Set<string>>({
-    // Key starts with "calls" so logCall mutation invalidates it automatically
-    queryKey: ["calls", "session-completed", sessionStartTime?.toISOString(), queueContactIds],
+    queryKey: ["calls", "session-completed", userId, sessionDbId, sessionStartTime?.toISOString(), queueContactIds],
     queryFn: async () => {
-      if (!sessionStartTime || queueContactIds.length === 0) {
-        return new Set<string>();
+      if (!sessionStartTime || !userId) return new Set<string>();
+      const ids = new Set(queueContactIds);
+      const completed = new Set<string>();
+      for (let from = 0; ; from += 1000) {
+        let query = supabase.from("calls").select("contact_id").eq("user_id", userId);
+        query = sessionDbId ? query.eq("session_id", sessionDbId) : query.gte("started_at", sessionStartTime.toISOString());
+        const { data, error } = await query.order("started_at").order("id").range(from, from + 999);
+        if (error) throw error;
+        for (const call of data || []) if (ids.has(call.contact_id)) completed.add(call.contact_id);
+        if (!data || data.length < 1000) break;
       }
-
-      const { data, error } = await supabase
-        .from("calls")
-        .select("contact_id")
-        .gte("started_at", sessionStartTime.toISOString())
-        .in("contact_id", queueContactIds);
-
-      if (error) throw error;
-
-      // Return Set of unique contact IDs that have been called
-      return new Set(data.map((c) => c.contact_id));
+      return completed;
     },
-    enabled: !!sessionStartTime && queueContactIds.length > 0,
-    staleTime: 0, // Always refetch when invalidated for immediate UI updates
+    enabled: !!sessionStartTime && !!userId && queueContactIds.length > 0,
+    staleTime: 0,
   });
 }
 

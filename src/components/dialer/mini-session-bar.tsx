@@ -34,6 +34,7 @@ export function GlobalSessionBar() {
     sessionStartTime,
     sessionDbId,
     queue,
+    sessionContacts,
     currentIndex,
     currentContact,
     resumeSession,
@@ -101,8 +102,8 @@ export function GlobalSessionBar() {
 
   // Use database-based completion count for progress
   const completedCount = callStats?.total || 0;
-  const progressPercent = queue.length > 0 
-    ? Math.min((completedCount / queue.length) * 100, 100) 
+  const progressPercent = sessionContacts.length > 0
+    ? Math.min((completedCount / sessionContacts.length) * 100, 100)
     : 0;
   const contactName = currentContact 
     ? `${currentContact.first_name} ${currentContact.last_name || ''}`.trim()
@@ -112,7 +113,7 @@ export function GlobalSessionBar() {
   const sessionStats = {
     duration: sessionDuration,
     contactsProcessed: callStats?.total || 0,
-    totalContacts: queue.length,
+    totalContacts: sessionContacts.length,
     connected: callStats?.connected || 0,
     voicemail: callStats?.voicemail || 0,
     noAnswer: callStats?.noAnswer || 0,
@@ -153,7 +154,7 @@ export function GlobalSessionBar() {
                 <span>
                   <span className="font-medium text-foreground">{completedCount}</span>
                   <span className="mx-0.5">/</span>
-                  <span>{queue.length}</span>
+                  <span>{sessionContacts.length}</span>
                 </span>
               </div>
 
