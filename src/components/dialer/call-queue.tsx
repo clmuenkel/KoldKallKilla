@@ -42,6 +42,8 @@ export function CallQueue({ companiesById }: CallQueueProps) {
   
   const { 
     queue, 
+    sessionContacts,
+    sessionDbId,
     currentIndex, 
     sessionStartTime,
     goToContact,
@@ -49,20 +51,20 @@ export function CallQueue({ companiesById }: CallQueueProps) {
   } = useDialerStore();
 
   // Stable sorted IDs for session-completion query (same set = same key for all timezones)
-  const queueContactIds = useMemo(() => [...queue].map((c) => c.id).sort(), [queue]);
+  const queueContactIds = useMemo(() => [...sessionContacts].map((c) => c.id).sort(), [sessionContacts]);
 
   // Query actual completed contacts from database (not position-based)
-  const { data: completedIds } = useSessionCompletedContacts(sessionStartTime, queueContactIds);
+  const { data: completedIds } = useSessionCompletedContacts(sessionStartTime, queueContactIds, sessionDbId);
   const completedIdsSet = completedIds ?? new Set<string>();
 
   // Database-based completion tracking
-  const completedContacts = queue.filter((c) => completedIdsSet.has(c.id));
+  const completedContacts = sessionContacts.filter((c) => completedIdsSet.has(c.id));
   const completedCount = completedContacts.length;
-  const remainingCount = queue.length - completedCount;
+  const remainingCount = queue.filter(c => !completedIdsSet.has(c.id)).length;
 
   // Progress with overflow protection
-  const progressPercent = queue.length > 0 
-    ? Math.min((completedCount / queue.length) * 100, 100) 
+  const progressPercent = sessionContacts.length > 0
+    ? Math.min((completedCount / sessionContacts.length) * 100, 100)
     : 0;
 
   // Map id -> original queue index once, so rows don't each run queue.findIndex
@@ -97,7 +99,7 @@ export function CallQueue({ companiesById }: CallQueueProps) {
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-semibold text-sm">Call Queue</h3>
           <Badge variant="secondary" className="font-mono text-xs">
-            {completedCount}/{queue.length}
+            {completedCount}/{sessionContacts.length}
           </Badge>
         </div>
         
@@ -147,7 +149,7 @@ export function CallQueue({ companiesById }: CallQueueProps) {
                       index={indexById.get(contact.id) ?? 0}
                       isCurrent={currentIndex === indexById.get(contact.id)}
                       isPast={true}
-                      onGoToContact={goToContact}
+                      onGoToContact={() => { const i = indexById.get(contact.id); if (i !== undefined) goToContact(i); }}
                       onSkipContact={skipContact}
                       companiesById={companiesById}
                     />
@@ -229,7 +231,7 @@ export function CallQueue({ companiesById }: CallQueueProps) {
           </div>
           <div className="w-px h-8 bg-border" />
           <div>
-            <p className="text-lg font-bold">{queue.length}</p>
+            <p className="text-lg font-bold">{sessionContacts.length}</p>
             <p className="text-[10px] text-muted-foreground">Total</p>
           </div>
           <div className="w-px h-8 bg-border" />

@@ -42,6 +42,7 @@ interface DialerState {
   pausedAt: Date | null;
   totalPausedSeconds: number;
   queue: Contact[];
+  sessionContacts: Contact[]; // Stable session history, independent of eligibility pruning
   currentIndex: number;
 
   // Current call state
@@ -132,6 +133,7 @@ export const useDialerStore = create<DialerState>((set, get) => ({
   pausedAt: null,
   totalPausedSeconds: 0,
   queue: [],
+  sessionContacts: [],
   currentIndex: 0,
   currentContact: null,
   callStartTime: null,
@@ -161,6 +163,7 @@ export const useDialerStore = create<DialerState>((set, get) => ({
       pausedAt: null,
       totalPausedSeconds: 0,
       queue: contacts,
+      sessionContacts: contacts,
       currentIndex: 0,
       currentContact: contacts[0] || null,
     });
@@ -173,6 +176,7 @@ export const useDialerStore = create<DialerState>((set, get) => ({
   replaceSessionWithNew: (newSessionDbId) => {
     set({
       sessionDbId: newSessionDbId,
+      sessionContacts: get().queue,
       sessionStartTime: new Date(),
       pausedAt: null,
       totalPausedSeconds: 0,
@@ -189,6 +193,7 @@ export const useDialerStore = create<DialerState>((set, get) => ({
       pausedAt: null,
       totalPausedSeconds: 0,
       queue: [],
+      sessionContacts: [],
       currentIndex: 0,
       currentContact: null,
       callStartTime: null,

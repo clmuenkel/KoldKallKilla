@@ -122,6 +122,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
     currentContact,
     currentIndex,
     queue,
+    sessionContacts,
     isCallActive,
     callDuration,
     outcome,
@@ -504,7 +505,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
                 )}
               </div>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <span>Contact {currentIndex + 1} of {queue.length}</span>
+                <span>Contact {Math.max(0, sessionContacts.findIndex(c => c.id === currentContact?.id)) + 1} of {sessionContacts.length}</span>
                 {currentContact?.title && (
                   <>
                     <span className="text-border">•</span>
@@ -895,7 +896,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
         stats={{
           duration: sessionDuration,
           contactsProcessed: callStats?.total || 0,
-          totalContacts: queue.length,
+          totalContacts: sessionContacts.length,
           connected: callStats?.connected || 0,
           voicemail: callStats?.voicemail || 0,
           noAnswer: callStats?.noAnswer || 0,
