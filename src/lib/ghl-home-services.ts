@@ -13,14 +13,18 @@ type Lead = {
   is_aaa?: boolean | null;
 };
 
-export function isGhlCallable(c: Lead, pausedCompanies: ReadonlySet<string>, now = new Date(), tag = GHL_HOME_SERVICES_TAG): boolean {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+export function isGhlPoolMember(c: Lead, pausedCompanies: ReadonlySet<string>, tag = GHL_HOME_SERVICES_TAG): boolean {
   return !!c.tags?.includes(tag)
     && c.status === "active" && c.dialer_status === "active"
     && !["won", "lost"].includes(c.stage || "")
     && (c.total_calls || 0) < 10 && !!(c.phone?.trim() || c.mobile?.trim())
     && !c.dialer_paused_until && !c.dialer_pause_reason_code
-    && (!c.company_id || !pausedCompanies.has(c.company_id))
+    && (!c.company_id || !pausedCompanies.has(c.company_id));
+}
+
+export function isGhlCallable(c: Lead, pausedCompanies: ReadonlySet<string>, now = new Date(), tag = GHL_HOME_SERVICES_TAG): boolean {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return isGhlPoolMember(c, pausedCompanies, tag)
     && (!c.next_call_date || c.next_call_date <= today)
     && (!c.next_follow_up || Date.parse(c.next_follow_up) <= now.getTime());
 }
