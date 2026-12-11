@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GHL_HOME_SERVICES_TAG, MONEY_MAKERS_GHL_TAG, GHL_REVIEWED_TAG, isGhlCallable, compareGhlContacts, loadAllGhlContacts } from "./ghl-home-services";
+import { isGhlPoolMember, REAL_MONEY_GETTERS_TAG, GHL_HOME_SERVICES_TAG, MONEY_MAKERS_GHL_TAG, GHL_REVIEWED_TAG, isGhlCallable, compareGhlContacts, loadAllGhlContacts } from "./ghl-home-services";
 
 const lead = { id: "one", tags: [GHL_HOME_SERVICES_TAG], company_name: "Acme", company_id: "acme", stage: "fresh", status: "active", dialer_status: "active", total_calls: 0, phone: "5551234567", mobile: null };
 const now = new Date("2026-12-09T12:00:00");
@@ -43,4 +43,13 @@ test("loads the entire 2107-record list and rejects partial results on page fail
   assert.equal(isGhlCallable(lead, new Set(), now, MONEY_MAKERS_GHL_TAG), false);
   assert.equal(isGhlCallable({ ...money, dialer_pause_reason_code: "do_not_call" }, new Set(), now, MONEY_MAKERS_GHL_TAG), false);
   assert.equal(isGhlCallable(money, new Set(["acme"]), now, MONEY_MAKERS_GHL_TAG), false);
+});
+
+test("routine cadence keeps REAL MONEY pool membership but defers readiness", () => {
+  const called = { ...lead, tags: [REAL_MONEY_GETTERS_TAG], total_calls: 1, next_call_date: "2026-12-11" };
+  assert.equal(isGhlPoolMember(called, new Set(), REAL_MONEY_GETTERS_TAG), true);
+  assert.equal(isGhlCallable(called, new Set(), now, REAL_MONEY_GETTERS_TAG), false);
+  for (const patch of [{ dialer_status: "converted" }, { dialer_status: "paused" }, { stage: "won" }, { stage: "lost" }, { total_calls: 10 }]) {
+    assert.equal(isGhlPoolMember({ ...called, ...patch }, new Set(), REAL_MONEY_GETTERS_TAG), false);
+  }
 });

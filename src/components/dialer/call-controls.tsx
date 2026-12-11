@@ -143,6 +143,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
     startCall,
     endCall,
     nextContact,
+    finishContact,
     previousContact,
     skipContact,
     pauseSession,
@@ -249,7 +250,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
         },
       });
       toast.info("Contact skipped");
-      removeContactFromQueue(currentContact.id);
+      finishContact(currentContact.id);
     } catch (error: any) {
       // If logging fails, still skip to next contact
       console.error("Failed to log skip:", error);
@@ -361,7 +362,7 @@ export function CallControlsHeader({ onShowShortcuts }: CallControlsHeaderProps 
         setMeetingDialogContact(currentContact);
         setShowMeetingDialog(true);
       }
-      removeContactFromQueue(currentContact.id);
+      finishContact(currentContact.id);
     } catch (error: any) {
       toast.error(error.message || "Failed to save call");
       // Keep the outcome selected so user can retry

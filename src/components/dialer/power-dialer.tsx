@@ -1,7 +1,7 @@
 "use client";
 
 import { useGhlHomeServices, useGhlCompanyPauses } from "@/hooks/use-ghl-home-services";
-import { isGhlCallable, compareGhlContacts, MONEY_MAKERS_GHL_TAG, REAL_MONEY_GETTERS_TAG } from "@/lib/ghl-home-services";
+import { isGhlPoolMember, isGhlCallable, compareGhlContacts, MONEY_MAKERS_GHL_TAG, REAL_MONEY_GETTERS_TAG } from "@/lib/ghl-home-services";
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useDialerStore } from "@/stores/dialer-store";
@@ -285,12 +285,16 @@ export function PowerDialer() {
     if (!realMoneyContacts || !ghlPauses || realMoneyError || ghlPausesError) return [];
     return realMoneyContacts.filter(c => isGhlCallable(c, ghlPausedIds, new Date(), REAL_MONEY_GETTERS_TAG));
   }, [realMoneyContacts, ghlPauses, realMoneyError, ghlPausesError, ghlPausedIds]);
+  const realMoneyPool = useMemo(() => {
+    if (!realMoneyContacts || !ghlPauses || realMoneyError || ghlPausesError) return [];
+    return realMoneyContacts.filter(c => isGhlPoolMember(c, ghlPausedIds, REAL_MONEY_GETTERS_TAG));
+  }, [realMoneyContacts, ghlPauses, realMoneyError, ghlPausesError, ghlPausedIds]);
   useEffect(() => {
     if (sessionCategory !== REAL_MONEY_GETTERS_TAG || !realMoneyContacts || !ghlPauses || realMoneyError || ghlPausesError) return;
     const latest = new Map(realMoneyContacts.map(c => [c.id, c]));
     pruneQueue(contact => {
       const current = latest.get(contact.id);
-      return !current || !isGhlCallable(current, ghlPausedIds, new Date(), REAL_MONEY_GETTERS_TAG);
+      return !current || !isGhlPoolMember(current, ghlPausedIds, REAL_MONEY_GETTERS_TAG);
     });
   }, [sessionCategory, realMoneyContacts, ghlPauses, realMoneyError, ghlPausesError, ghlPausedIds, queue.length, pruneQueue]);
   useEffect(() => {
@@ -611,9 +615,9 @@ export function PowerDialer() {
       commercial_bid_buddy: count(callableBidBuddy),
       ghl_home_services: count(callableGhl),
       money_makers_ghl: count(callableMoney),
-      real_money_getters: count(callableRealMoney),
+      real_money_getters: count(realMoneyPool),
     };
-  }, [missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, requirePhone]);
+  }, [missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, realMoneyPool, requirePhone]);
 
   // Calculate counts per timezone group (memoized — this iterates the whole
   // source list and does per-contact timezone work, so it must not run every render).
@@ -626,7 +630,7 @@ export function PowerDialer() {
         : filterMode === "commercial_plumbers"
         ? commercialPlumbers
         : filterMode === "real_money_getters"
-        ? callableRealMoney
+        ? realMoneyPool
         : filterMode === "money_makers_ghl"
         ? callableMoney
         : filterMode === "ghl_home_services"
@@ -671,7 +675,7 @@ export function PowerDialer() {
       };
       return acc;
     }, {} as Record<TimezoneGroup, { count: number; status: BusinessHourStatus }>);
-  }, [filterMode, noWebsiteOnly, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
+  }, [filterMode, noWebsiteOnly, missedMeetingContacts, followUpsDue, commercialPlumbers, callableBidBuddy, callableGhl, callableMoney, callableRealMoney, realMoneyPool, allContacts, selectedStages, selectedCompanyId, requirePhone, empMin, empMax, companiesById]);
 
   // Maximum call attempts before contact is exhausted
   const MAX_CALL_ATTEMPTS = 10;
@@ -1114,7 +1118,7 @@ export function PowerDialer() {
                   <div className="flex flex-col">
                     <span className="font-semibold">REAL MONEY GETTERS</span>
                     <span className="text-xs text-muted-foreground">
-                      {realMoneyError || ghlPausesError ? "Unable to load contacts — refresh to retry" : "Local service businesses · 0–20 Google reviews"}
+                      {realMoneyError || ghlPausesError ? "Unable to load contacts — refresh to retry" : `${realMoneyContacts?.length ?? 0} total · ${realMoneyPool.length} active · ${callableRealMoney.length} due before filters`}
                     </span>
                   </div>
                   <Badge className="bg-emerald-500 text-white">
@@ -1653,7 +1657,7 @@ export function PowerDialer() {
                   )}
                   <div>
                     <p className="text-2xl font-bold">
-                      {contactsReadyToCall} contacts
+                      {contactsReadyToCall} {filterMode === "real_money_getters" ? "ready now" : "contacts"}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {contactsReadyToCall > 0 

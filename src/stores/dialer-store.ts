@@ -92,6 +92,7 @@ interface DialerState {
   updateDuration: (seconds: number) => void;
 
   nextContact: () => void;
+  finishContact: (contactId: string) => void;
   previousContact: () => void;
   skipContact: () => void;
   goToContact: (index: number) => void;
@@ -327,6 +328,22 @@ export const useDialerStore = create<DialerState>((set, get) => ({
 
   updateDuration: (seconds) => {
     set({ callDuration: seconds });
+  },
+
+  finishContact: (contactId) => {
+    const state = get();
+    if (state.sessionCategory !== "real_money_getters") {
+      state.removeContactFromQueue(contactId);
+    } else if (state.currentContact?.id === contactId) {
+      // Eligibility may already have removed a booked/paused contact. Do not
+      // advance twice if that refresh won the race with the save handler.
+      if (state.currentIndex + 1 < state.queue.length) {
+        state.nextContact();
+      } else {
+        set({ currentIndex: state.queue.length, currentContact: null });
+        get().resetCallState();
+      }
+    }
   },
 
   nextContact: () => {
